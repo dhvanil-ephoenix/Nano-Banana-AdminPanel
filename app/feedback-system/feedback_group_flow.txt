@@ -1,0 +1,65 @@
+# 📊 Nano Banana — Feedback System Architecture
+
+This document outlines the finalized, minimalist architecture for the Feedback System.
+
+---
+
+## 🏗️ Core Collections
+
+### 1. `feedback_groups`
+Defines sets of feedback types to be prioritized and shown to users.
+- **`isActive`**: Global toggle for the group.
+- **`priority`**: Lower number = higher priority.
+- **`assignedTypes`**: Array of `{ typeId: string, isActive: boolean }`.
+
+### 2. `feedback_types`
+Reusable feedback configurations (the "Library").
+- **`key`**: Unique identifier (e.g., `image_gen_success`).
+- **`trigger`**: `{ frequency: number, cooldownHours: number, maxShowCount: number }`.
+  - `frequency`: Show every N-th time the event occurs.
+  - `cooldownHours`: Minimum wait time between shows.
+  - `maxShowCount`: Total limit of shows per user (-1 = unlimited).
+- **`display`**: `{ userHeatmap: 'low' | 'medium' | 'high' }`.
+- **`appLocation`**: `{ screenName: string, notes: string }`.
+- **`flow`**: Array of `FlowStep` (content and redirection logic).
+
+### 3. `users/{userId}/feedbackState/{typeId}`
+Tracks per-user trigger state. Mobile app reads and writes this.
+- **`eventFireCount`**: Incremented by mobile app every time the associated event happens.
+- **`totalShownCount`**: Incremented by mobile app every time the feedback is actually displayed.
+- **`lastShownAt`**: Timestamp of the last time it was shown (for cooldown check).
+
+### 4. `feedback_responses`
+Stores actual user interactions for Admin analytics.
+- **`userId`**, **`feedbackTypeId`**, **`groupId`**.
+- **`response`**: `'positive' | 'negative' | 'dismissed'`.
+- **`stepReachedAt`**: Last step number reached in the flow.
+- **`respondedAt`**: Timestamp of the interaction.
+
+---
+
+## 🔄 Mobile Integration Flow
+
+### 1. Startup / Periodical Sync
+- Fetch active `feedback_groups` (sorted by priority).
+- Fetch active `feedback_types`.
+- Fetch user's `feedbackState` subcollection.
+
+### 2. Event Trigger (e.g., Image Generated)
+When a trackable event occurs on the mobile app:
+1.  **Identify Type**: Find the `FeedbackType` associated with this event (usually via `key`).
+2.  **Increment Local State**: `eventFireCount++`.
+3.  **Run Logic**:
+    - **Frequency Check**: `eventFireCount % trigger.frequency === 0`?
+    - **Cooldown Check**: `now - lastShownAt >= trigger.cooldownHours`?
+    - **Limit Check**: `totalShownCount < trigger.maxShowCount` (or -1)?
+4.  **Display**: If all pass, show the UI defined in `flow`.
+5.  **Update DB**:
+    - Increment `totalShownCount` and update `lastShownAt` in `users/{userId}/feedbackState/{typeId}`.
+    - Write initial 'shown' or final response to `feedback_responses`.
+
+---
+
+## 🛠️ Data Integrity
+- **Soft Delete**: `isDeleted` flag is used for Groups and Types.
+- **Audit**: `createdAt`, `updatedAt`, `createdBy`, `updatedBy` are tracked for all configuration changes.

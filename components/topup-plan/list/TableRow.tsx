@@ -1,0 +1,117 @@
+import { Icons } from '@/config/icons';
+import { TopupPlan } from '@/lib/types/topup-plan.types';
+import UserCell from './UserCell';
+
+interface TableRowProps {
+  plan: TopupPlan;
+  fetchUserName: (userId: string) => Promise<string>;
+  formatTimestamp: (timestamp: any) => string | null;
+  onView: (plan: TopupPlan) => void;
+  onEdit: (plan: TopupPlan) => void;
+  onDelete: (plan: TopupPlan) => void;
+  onToggleActive: (planId: string, isActive: boolean) => Promise<void>;
+}
+
+export default function TableRow({
+  plan,
+  fetchUserName,
+  formatTimestamp,
+  onView,
+  onEdit,
+  onDelete,
+  onToggleActive,
+}: TableRowProps) {
+  return (
+    <tr className="hover:bg-background/50 transition-colors">
+      <td className="px-6 py-4">
+        <div className="flex items-center gap-2">
+          <span className="font-semibold text-primary">{plan.name}</span>
+          <span className="text-xs text-secondary">(Order: {plan.order})</span>
+        </div>
+      </td>
+      <td className="px-6 py-4 text-sm text-primary font-semibold">
+        {plan.currency} {plan.price}
+      </td>
+      <td className="px-6 py-4 text-sm text-primary">
+        {plan.promptLimit} prompts
+      </td>
+      <td className="px-6 py-4">
+        <div className="flex flex-wrap gap-1">
+          {plan.features.slice(0, 1).map((feature, index) => (
+            <span
+              key={index}
+              className="inline-flex items-center px-2 py-1 rounded-md text-xs bg-accent/20 text-primary"
+            >
+              {feature.trim().substring(0, 20)}...
+            </span>
+          ))}
+          {plan.features.length > 1 && (
+            <span className="inline-flex items-center px-2 py-1 rounded-md text-xs bg-secondary/20 text-primary">
+              +{plan.features.length - 1} more
+            </span>
+          )}
+        </div>
+      </td>
+      <td className="px-6 py-4">
+        <button
+          onClick={() => onToggleActive(plan.id, plan.isActive)}
+          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 cursor-pointer ${
+            plan.isActive ? 'bg-accent' : 'bg-secondary/30'
+          }`}
+          title={plan.isActive ? 'Active' : 'Inactive'}
+        >
+          <span
+            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+              plan.isActive ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
+        </button>
+      </td>
+      <td className="px-6 py-4 text-sm text-primary">
+        <UserCell
+          userId={plan.createdBy}
+          timestamp={plan.createdAt}
+          fetchUserName={fetchUserName}
+          formatTimestamp={formatTimestamp}
+        />
+      </td>
+      <td className="px-6 py-4 text-sm text-primary">
+        {plan.updatedBy ? (
+          <UserCell
+            userId={plan.updatedBy}
+            timestamp={plan.updatedAt}
+            fetchUserName={fetchUserName}
+            formatTimestamp={formatTimestamp}
+          />
+        ) : (
+          <span className="text-secondary text-xs">Not updated</span>
+        )}
+      </td>
+      <td className="px-6 py-4 text-right">
+        <div className="flex items-center justify-end gap-2">
+          <button
+            onClick={() => onView(plan)}
+            className="p-2 text-white bg-accent hover:bg-accent/90 rounded-md transition-all cursor-pointer"
+            title="View"
+          >
+            <Icons.eye size={18} />
+          </button>
+          <button
+            onClick={() => onEdit(plan)}
+            className="p-2 text-primary bg-background hover:bg-accent hover:text-primary rounded-md transition-all border border-primary/10 cursor-pointer"
+            title="Edit"
+          >
+            <Icons.edit size={18} />
+          </button>
+          <button
+            onClick={() => onDelete(plan)}
+            className="p-2 text-white bg-secondary hover:bg-secondary/90 rounded-md transition-all cursor-pointer"
+            title="Delete"
+          >
+            <Icons.trash size={18} />
+          </button>
+        </div>
+      </td>
+    </tr>
+  );
+}
